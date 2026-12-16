@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartClass — Mark Absence</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-elegant mb-4">
+      <div class="container">
+        <a
+          class="navbar-brand brand-serif fs-4 text-dark text-decoration-none"
+          href="dashboard.html"
+        >
+          SmartClass
+          <span class="fs-6 fw-normal text-muted">| Substitute Finder</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <a class="nav-link nav-pill" href="dashboard.html">Dashboard</a>
+          <a class="nav-link nav-pill" href="teacher_dashboard.html"
+            >Teacher View</a
+          >
+          <a class="nav-link nav-pill active" href="absence.html"
+            >Mark Absence</a
+          >
+          <a class="nav-link nav-pill" href="allocation_result.html"
+            >Allocations</a
+          >
+          <a class="nav-link nav-pill" href="login.html">Logout</a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container pb-5" style="max-width: 720px">
+      <div id="absenceAlert" class="alert d-none mb-4" role="alert"></div>
+
+      <div class="card-clean">
+        <span class="badge-sand mb-2 d-inline-block"
+          >ABSENCE & SUBSTITUTION QUERY</span
+        >
+        <h4 class="brand-serif mb-1">Find Substitute Teacher</h4>
+        <p class="text-muted small mb-4">
+          Select the absent faculty slot to retrieve qualified, free teachers
+          ranked by lowest weekly substitution load.
+        </p>
+
+        <form id="absenceForm">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Absent Teacher</label>
+              <select
+                id="absentTeacherId"
+                class="form-select"
+                required
+              ></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-muted"
+                >Department (Letters only)</label
+              >
+              <input
+                type="text"
+                id="department"
+                class="form-control"
+                placeholder="e.g., AIML"
+                oninput="this.value = this.value.replace(/[^A-Za-z\s&.-]/g, '')"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small text-muted"
+                >Date (YYYY-MM-DD)</label
+              >
+              <input type="date" id="date" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-muted"
+                >Period Number (1–6)</label
+              >
+              <select id="periodNumber" class="form-select" required>
+                <option value="" selected disabled>Select period</option>
+                <option value="1">Period 1</option>
+                <option value="2">Period 2</option>
+                <option value="3">Period 3</option>
+                <option value="4">Period 4</option>
+                <option value="5">Period 5</option>
+                <option value="6">Period 6</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label small text-muted"
+                >Semester & Section</label
+              >
+              <select id="sectionId" class="form-select" required></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-muted">Subject</label>
+              <select id="subjectId" class="form-select" required></select>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button
+              type="submit"
+              class="btn btn-sage flex-grow-1"
+              id="submitBtn"
+            >
+              Find Eligible Substitutes
+            </button>
+            <a href="dashboard.html" class="btn btn-outline-elegant">Cancel</a>
+            <hr class="my-4" style="border-color: #e2e8f0" />
+          </div>
+        </form>
+      </div>
+      <!-- Policy-Grounded Substitution Guardrail -->
+      <div class="card-clean mb-4" style="border-left: 4px solid #4f772d">
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"
+        >
+          <div>
+            <h6 class="fw-semibold mb-0">
+              Institutional Substitution Policy Check (RAG Verified)
+            </h6>
+            <p class="text-muted small mb-0">
+              Verify priority rules, department matching, and weekly
+              substitution caps before assigning.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-outline-elegant btn-sm"
+            id="btnVerifySubPolicy"
+          >
+            Check Policy Rules
+          </button>
+        </div>
+        <div
+          id="subPolicyResult"
+          class="small mt-2"
+          style="
+            display: none;
+            background: #f8fafc;
+            padding: 10px 14px;
+            border-radius: 6px;
+            color: #1e293b;
+          "
+        ></div>
+      </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+      let teachersList = [];
+
+      function showAbsenceAlert(msg, type = "danger") {
+        const box = document.getElementById("absenceAlert");
+        box.className = `alert alert-${type} mb-4`;
+        box.textContent = msg;
+        box.classList.remove("d-none");
+      }
+
+      async function loadAbsenceDropdowns() {
+        try {
+          const [teachersRes, semestersRes, subjectsRes] = await Promise.all([
+            SmartClassAPI.getTeachers("", "active"),
+            SmartClassAPI.getSemesters(),
+            SmartClassAPI.getSubjects(),
+          ]);
+
+          teachersList = Array.isArray(teachersRes)
+            ? teachersRes
+            : teachersRes.teachers || [];
+          const semesters = Array.isArray(semestersRes)
+            ? semestersRes
+            : semestersRes.semesters || [];
+          const subjects = Array.isArray(subjectsRes)
+            ? subjectsRes
+            : subjectsRes.subjects || [];
+
+          const teacherSelect = document.getElementById("absentTeacherId");
+          teacherSelect.innerHTML = teachersList
+            .map(
+              (t) =>
+                `<option value="${t.teacher_id || t.id}">${t.teacher_name || t.name} (${t.department || ""})</option>`,
+            )
+            .join("");
+
+          if (teachersList.length > 0 && teachersList[0].department) {
+            document.getElementById("department").value =
+              teachersList[0].department;
+          }
+
+          const sectionSelect = document.getElementById("sectionId");
+          const sectionOptions = [];
+          semesters.forEach((sem) => {
+            (sem.sections || []).forEach((sec) => {
+              sectionOptions.push(
+                `<option value="${sec.section_id || sec.id}">Sem ${sem.semester_number || sem.number} - Section ${sec.label || sec.section_name}</option>`,
+              );
+            });
+          });
+          sectionSelect.innerHTML = sectionOptions.join("");
+
+          const subjectSelect = document.getElementById("subjectId");
+          subjectSelect.innerHTML = subjects
+            .map(
+              (sub) =>
+                `<option value="${sub.subject_id || sub.id}">${sub.subject_name || sub.name}</option>`,
+            )
+            .join("");
+        } catch (err) {
+          showAbsenceAlert(
+            "Unable to load faculty/subjects from backend: " + err.message,
+          );
+        }
+      }
+
+      document
+        .getElementById("absentTeacherId")
+        .addEventListener("change", (e) => {
+          const selected = teachersList.find(
+            (t) => String(t.teacher_id || t.id) === e.target.value,
+          );
+          if (selected && selected.department) {
+            document.getElementById("department").value = selected.department;
+          }
+        });
+
+      document
+        .getElementById("absenceForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const deptVal = document.getElementById("department").value.trim();
+          if (!/^[A-Za-z\s&.-]+$/.test(deptVal)) {
+            showAbsenceAlert("Department must contain letters only.");
+            return;
+          }
+
+          const btn = document.getElementById("submitBtn");
+          btn.disabled = true;
+          btn.textContent = "Searching Substitutes...";
+
+          const teacherSelect = document.getElementById("absentTeacherId");
+          const subjectSelect = document.getElementById("subjectId");
+          const sectionSelect = document.getElementById("sectionId");
+
+          const query = {
+            absent_teacher_id: Number(teacherSelect.value),
+            absent_teacher_name:
+              teacherSelect.options[teacherSelect.selectedIndex]?.text || "",
+            department: deptVal,
+            date: document.getElementById("date").value,
+            period_number: Number(
+              document.getElementById("periodNumber").value,
+            ),
+            section_id: Number(sectionSelect.value),
+            section_label:
+              sectionSelect.options[sectionSelect.selectedIndex]?.text || "",
+            subject_id: Number(subjectSelect.value),
+            subject_name:
+              subjectSelect.options[subjectSelect.selectedIndex]?.text || "",
+          };
+
+          try {
+            const res = await SmartClassAPI.recommendSubstitutes(query);
+            const candidates = Array.isArray(res)
+              ? res
+              : res.candidates || res.recommendations || [];
+
+            sessionStorage.setItem(
+              "smartclass_sub_search",
+              JSON.stringify({ query, candidates }),
+            );
+            window.location.href = "allocation_result.html";
+          } catch (err) {
+            showAbsenceAlert(err.message);
+            btn.disabled = false;
+            btn.textContent = "Find Eligible Substitutes";
+          }
+        });
+
+      loadAbsenceDropdowns();
+    </script>
+    <script>
+      function formatPolicyAnswer(rawText) {
+        if (!rawText) return "No policy details found.";
+        return rawText
+          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*(.*?)\*/g, "<em>$1</em>")
+          .replace(/(?:^|\n)\s*[\*\-]\s+/g, "<br>• ")
+          .replace(/\n+/g, "<br>");
+      }
+
+      document
+        .getElementById("btnVerifySubPolicy")
+        ?.addEventListener("click", async () => {
+          const btn = document.getElementById("btnVerifySubPolicy");
+          const box = document.getElementById("subPolicyResult");
+          btn.disabled = true;
+          btn.textContent = "Checking Policy...";
+          box.style.display = "block";
+          box.textContent =
+            "Retrieving substitute teacher allocation priority rules...";
+
+          try {
+            const res = await SmartClassAPI.askPolicy(
+              "What are the substitute teacher allocation priority rules and maximum weekly substitution limits?",
+              3,
+            );
+            const formatted = formatPolicyAnswer(res.answer);
+            const chunkCount =
+              res.retrieved_chunks ||
+              (res.citations ? res.citations.length : 1);
+
+            box.innerHTML = `
+              <div style="line-height: 1.6; color: #1e293b;">${formatted}</div>
+              <div class="mt-2 pt-2" style="border-top: 1px solid #e2e8f0;">
+                <span style="background:#dcfce7; color:#166534; padding:2px 10px; border-radius:999px; font-size:0.75rem; font-weight:600;">
+                  ✓ RAG Verified • ${chunkCount} Policy Clauses Matched
+                </span>
+              </div>`;
+          } catch (err) {
+            box.innerHTML = `<span style="color:#b91c1c;">Could not fetch policy rules: ${err.message}</span>`;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Check Policy Rules";
+          }
+        });
+    </script>
+
+    <script>
+      function formatPolicyAnswer(rawText) {
+        if (!rawText) return "No policy details found.";
+        return rawText
+          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>") // Convert **bold** to <strong>
+          .replace(/\*(.*?)\*/g, "<em>$1</em>") // Convert *italic* to <em>
+          .replace(/(?:^|\n)\s*[\*\-]\s+/g, "<br>• ") // Convert * bullets to clean line breaks
+          .replace(/\n+/g, "<br>");
+      }
+    </script>
+  </body>
+</html>

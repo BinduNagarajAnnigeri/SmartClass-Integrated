@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartClass — Admin Dashboard</title>
+    <link href="https://jsdelivr.net" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-elegant mb-4">
+      <div class="container">
+        <a class="navbar-brand fs-4 text-decoration-none" href="dashboard.html">
+          SmartClass
+          <span class="fs-6 fw-normal text-muted">| Admin Portal</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span id="healthBadge" class="badge-sand me-2"
+            >Checking Backend...</span
+          >
+          <a class="nav-link nav-pill active" href="dashboard.html"
+            >Dashboard</a
+          >
+          <a class="nav-link nav-pill" href="teacher_dashboard.html"
+            >Teacher View</a
+          >
+          <a class="nav-link nav-pill" href="absence.html">Mark Absence</a>
+          <a class="nav-link nav-pill" href="allocation_result.html"
+            >Allocations</a
+          >
+          <a class="nav-link nav-pill" href="login.html">Logout</a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container pb-5">
+      <div id="alertBox" class="alert d-none mb-4" role="alert"></div>
+
+      <!-- Top Summary Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small">Active Faculty</div>
+            <div class="fs-4 fw-bold mt-1" id="statTeachers">—</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small">Semesters Configured</div>
+            <div class="fs-4 fw-bold mt-1" id="statSemesters">—</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="stat-card">
+            <div class="text-muted small">Pending Leave Requests</div>
+            <div class="fs-4 fw-bold mt-1" id="statPendingLeaves">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 1: Generate New Timetable -->
+      <div class="card-clean mb-4">
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"
+        >
+          <div>
+            <h5 class="fw-semibold mb-1">1. Generate New Timetable</h5>
+            <p class="text-muted small mb-0">
+              Enter Semester, Sections, Number of Subjects, and Credits (1
+              Credit = 1 Weekly Period).
+            </p>
+          </div>
+          <div class="d-flex flex-wrap align-items-end gap-2">
+            <div>
+              <label for="genSemInput" class="form-label small fw-semibold mb-1"
+                >Semester</label
+              >
+              <input
+                type="number"
+                id="genSemInput"
+                class="form-control form-control-sm"
+                style="width: 95px"
+                min="1"
+                max="8"
+                value="3"
+              />
+            </div>
+            <div>
+              <label for="genSecInput" class="form-label small fw-semibold mb-1"
+                >Sections</label
+              >
+              <input
+                type="text"
+                id="genSecInput"
+                class="form-control form-control-sm"
+                style="width: 130px"
+                value="A, B"
+                placeholder="e.g. A, B"
+              />
+            </div>
+            <div>
+              <label
+                for="genSubjCount"
+                class="form-label small fw-semibold mb-1"
+                >No. of Subjects</label
+              >
+              <input
+                type="number"
+                id="genSubjCount"
+                class="form-control form-control-sm"
+                style="width: 115px"
+                min="1"
+                max="8"
+                value="3"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Subject Name + Credit Inputs -->
+        <div id="dynamicSubjectsContainer" class="row g-2 mb-3"></div>
+
+        <div
+          class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2"
+          style="border-top: 1px solid #e2e8f0"
+        >
+          <span id="genTimetableStatus" class="small fw-semibold"></span>
+          <button type="button" class="btn btn-sage" id="btnRunCustomGenerate">
+            Generate Timetable
+          </button>
+        </div>
+      </div>
+
+      <!-- CARD 2: View & Approve Existing Timetable -->
+      <div class="card-clean mb-4">
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"
+        >
+          <div>
+            <h5 class="fw-semibold mb-1">
+              2. View &amp; Approve Existing Timetable
+            </h5>
+            <p class="text-muted small mb-0">
+              Select an existing Semester and Section to inspect or approve
+              scheduled slots.
+            </p>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <select
+              id="semesterSelect"
+              class="form-select"
+              style="width: 170px"
+            ></select>
+            <select id="sectionFilter" class="form-select" style="width: 150px">
+              <option value="ALL">All Sections</option>
+            </select>
+            <button class="btn btn-outline-elegant" id="btnApproveAllVisible">
+              Approve All Drafts
+            </button>
+          </div>
+        </div>
+
+        <div id="timetableLoading" class="text-muted small py-3 d-none">
+          Loading timetable slots...
+        </div>
+        <div class="timetable-wrapper">
+          <table class="timetable-grid">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Period 1</th>
+                <th>Period 2</th>
+                <th>Period 3</th>
+                <th>Period 4</th>
+                <th>Period 5</th>
+                <th>Period 6</th>
+              </tr>
+            </thead>
+            <tbody id="timetableBody">
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  Select a semester to view or generate timetable slots.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CARD 3: Institutional Policy Assistant (AI / RAG) -->
+      <div class="card-clean mb-4">
+        <div class="mb-2">
+          <h5 class="fw-semibold mb-1">
+            Institutional Policy Assistant (AI / RAG)
+          </h5>
+          <p class="text-muted small mb-0">
+            Ask questions grounded in your uploaded college timetable &amp;
+            leave policy PDF.
+          </p>
+        </div>
+        <form id="policyAskForm" class="d-flex gap-2 mb-3">
+          <input
+            type="text"
+            id="policyQuestionInput"
+            class="form-control"
+            placeholder="e.g., What is the maximum weekly teaching capacity for regular faculty?"
+            required
+          />
+          <button
+            type="submit"
+            class="btn btn-sage"
+            id="btnAskPolicy"
+            style="white-space: nowrap"
+          >
+            Ask Policy AI
+          </button>
+        </form>
+        <div
+          id="policyAnswerBox"
+          style="
+            display: none;
+            background: #f8fafc;
+            border-left: 4px solid #4f772d;
+            padding: 12px 16px;
+            border-radius: 6px;
+          "
+        >
+          <div id="policyAnswerText" class="mb-1"></div>
+          <div id="policyCitationMeta" class="text-muted small"></div>
+        </div>
+      </div>
+
+      <!-- CARD 4: Teacher Leave Requests -->
+      <div class="card-clean">
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"
+        >
+          <div>
+            <h5 class="fw-semibold mb-1">Teacher Leave Requests</h5>
+            <p class="text-muted small mb-0">
+              Approve or reject leave requests, then assign substitutes from
+              Mark Absence.
+            </p>
+          </div>
+          <select
+            id="leaveStatusFilter"
+            class="form-select"
+            style="width: 170px"
+          >
+            <option value="">All Statuses</option>
+            <option value="pending" selected>Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Teacher</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Admin Action</th>
+              </tr>
+            </thead>
+            <tbody id="leaveTableBody">
+              <tr>
+                <td colspan="6" class="text-center text-muted py-3">
+                  Loading leave requests...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+          const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+          const PERIODS =;
+          let currentSlots = [];
+          let teacherMap = {};
+          let subjectMap = {};
+
+          function showAlert(message, type = "success") {
+            const box = document.getElementById("alertBox");
+            box.className = `alert alert-${type} mb-4`;
+            box.textContent = message;
+            box.classList.remove("d-none");
+            setTimeout(() => box.classList.add("d-none"), 4500);
+          }
+
+          function formatPolicyAnswer(rawText) {
+            if (!rawText) return "No policy details found.";
+            return rawText
+              .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+              .replace(/\*(.*?)\*/g, "<em>$1</em>")
+              .replace(/(?:^|\n)\s*[\*\-]\s+/g, "<br>• ")
+              .replace(/\n+/g, "<br>");
+          }
+
+          async function initDashboard() {
+            // 1. Health check
+            const badge = document.getElementById("healthBadge");
+            try {
+              await SmartClassAPI.checkHealth();
+              badge.className = "badge-sage me-2";
+              badge.textContent = "Backend Connected";
+            } catch (err) {
+              badge.className = "badge-sand me-2";
+              badge.textContent = "Backend Offline";
+              showAlert("Cannot reach backend at http://127.0.0.1:5000. Ensure Flask is running.", "danger");
+              return;
+            }
+
+            // 2. Load teachers, subjects & semesters
+            try {
+              const [teachers, subjects, semesters] = await Promise.all([
+                SmartClassAPI.getTeachers("", "active"),
+                SmartClassAPI.getSubjects(),
+                SmartClassAPI.getSemesters()
+              ]);
+
+              document.getElementById("statTeachers").textContent = teachers.length;
+              document.getElementById("statSemesters").textContent = semesters.length;
+
+              teacherMap = Object.fromEntries(teachers.map(t => [t.teacher_id, t.teacher_name]));
+              subjectMap = Object.fromEntries(subjects.map(s => [s.subject_id, s.subject_name]));
+
+              const semSelect = document.getElementById("semesterSelect");
+              semSelect.innerHTML = semesters
+                .map(s => `<option value="${s.semester_id}">Semester ${s.semester_number}</option>`)
+                .join("");
+
+              if (semesters.length > 0) {
+      await loadTimetableForSemester(semesters[0].semester_id);
+      }
+      } catch (err) {
+      showAlert("Error loading initial data: " + err.message, "danger");
+      }
+      // 3. Load leave requests
+      await loadLeaves();
+      }
+      async function loadTimetableForSemester(semesterId) {
+      const loading = document.getElementById("timetableLoading");
+      loading.classList.remove("d-none");
+      try {
+      const slots = await SmartClassAPI.getTimetable(semesterId);
+      currentSlots = Array.isArray(slots) ? slots : [];
+      // Populate section filter
+      const secFilter = document.getElementById("sectionFilter");
+      const uniqueSections = [...new Set(currentSlots.map(s => s.section_name || Sec ${s.section_id}))];
+      secFilter.innerHTML = <option value="ALL">All Sections</option> +
+      uniqueSections.map(sec => <option value="${sec}">${sec}</option>).join("");
+      renderTimetableGrid();
+      } catch (err) {
+      currentSlots = [];
+      renderTimetableGrid();
+      } finally {
+      loading.classList.add("d-none");
+      }
+      }
+      function renderTimetableGrid() {
+      const tbody = document.getElementById("timetableBody");
+      const selectedSec = document.getElementById("sectionFilter").value;
+      const filtered = selectedSec === "ALL"
+      ? currentSlots
+      : currentSlots.filter(s => (s.section_name || Sec ${s.section_id}) === selectedSec);
+      if (filtered.length === 0) {
+      tbody.innerHTML = <tr><td colspan="7" class="text-center text-muted py-4">No timetable slots generated yet for this selection. Use Card 1 above to generate.</td></tr>;
+      return;
+      }
+      tbody.innerHTML = DAYS.map(day => {
+      const cells = PERIODS.map(p => {
+      const matches = filtered.filter(s => s.day === day && Number(s.period_number) === p);
+      if (matches.length === 0) return <td class="text-center text-muted">—</td>;
+      const cards = matches.map(slot => {
+      const subjName = slot.subject_name || subjectMap[slot.subject_id] || Subject #${slot.subject_id};
+      const teachName = slot.teacher_name || teacherMap[slot.teacher_id] || Teacher #${slot.teacher_id};
+      const secLabel = slot.section_name || Sec ${slot.section_id};
+      const isApproved = slot.status === "approved";
+      const badgeClass = isApproved ? "badge-sage" : "badge-sand";
+      const approveBtn = isApproved
+      ? ""
+      : <button class="btn btn-sm btn-link p-0 mt-1 text-decoration-none" onclick="approveSingleSlot(${slot.timetable_id})">Approve</button>;
+      return  <div class="slot-card mb-1"> <div class="d-flex justify-content-between align-items-start gap-1"> <strong class="small">${subjName}</strong> <span class="${badgeClass}" style="font-size:0.7rem;">${slot.status}</span> </div> <div class="text-muted" style="font-size:0.78rem;">${teachName} • ${secLabel}</div> ${approveBtn} </div>;
+      }).join("");
+      return <td>${cards}</td>;
+      }).join("");
+      return <tr><td class="fw-semibold">${day}</td>${cells}</tr>;
+      }).join("");
+      }
+      async function approveSingleSlot(timetableId) {
+      try {
+      await SmartClassAPI.approveTimetableSlot(timetableId);
+      const semId = document.getElementById("semesterSelect").value;
+      await loadTimetableForSemester(semId);
+      showAlert("Timetable slot approved.");
+      } catch (err) {
+      showAlert(err.message, "danger");
+      }
+      }
+      async function loadLeaves() {
+      const status = document.getElementById("leaveStatusFilter").value;
+      const tbody = document.getElementById("leaveTableBody");
+      try {
+      const leaves = await SmartClassAPI.getLeaves(status);
+      const pendingAll = await SmartClassAPI.getLeaves("pending");
+      document.getElementById("statPendingLeaves").textContent = pendingAll.length;
+      if (!leaves.length) {
+      tbody.innerHTML = <tr><td colspan="6" class="text-center text-muted py-3">No leave requests found.</td></tr>;
+      return;
+      }
+      tbody.innerHTML = leaves.map(lv => {
+      const tName = lv.teacher_name || teacherMap[lv.teacher_id] || Teacher #${lv.teacher_id};
+      const actions = lv.status === "pending"
+      ? <button class="btn btn-sm btn-sage me-1" onclick="handleLeaveAction(${lv.leave_id}, 'approve')">Approve</button> <button class="btn btn-sm btn-outline-danger" onclick="handleLeaveAction(${lv.leave_id}, 'reject')">Reject</button>
+      : <span class="text-muted small">Reviewed</span>;
+      return `
+      ${tName}
+      ${lv.start_date}${lv.end_date}${lv.reason}<span class="\({lv.status === "approved" ? "badge-sage" : "badge-sand"}">\){lv.status}${actions}`;
+      }).join("");
+      } catch (err) {
+      tbody.innerHTML = <tr><td colspan="6" class="text-center text-danger py-3">${err.message}</td></tr>;
+      }
+      }
+      async function handleLeaveAction(leaveId, action) {
+      try {
+      if (action === "approve") await SmartClassAPI.approveLeave(leaveId);
+      else await SmartClassAPI.rejectLeave(leaveId);
+      await loadLeaves();
+      showAlert(Leave request ${action}d.);
+      } catch (err) {
+      showAlert(err.message, "danger");
+      }
+      }
+      document.addEventListener("DOMContentLoaded", () => {
+      initDashboard();
+      // Card 1: Dynamic Subject + Credit Rows
+      const semInput = document.getElementById("genSemInput");
+      const secInput = document.getElementById("genSecInput");
+      const countInput = document.getElementById("genSubjCount");
+      const subjContainer = document.getElementById("dynamicSubjectsContainer");
+      const runBtn = document.getElementById("btnRunCustomGenerate");
+      const statusEl = document.getElementById("genTimetableStatus");
+      const viewSemSelect = document.getElementById("semesterSelect");
+      const presets = [
+      { name: "Data Structures & Algorithms", credits: 4 },
+      { name: "Database Management Systems", credits: 4 },
+      { name: "Operating Systems", credits: 3 },
+      { name: "Artificial Intelligence", credits: 4 },
+      { name: "Computer Networks", credits: 3 },
+      { name: "Cloud Computing", credits: 3 }
+      ];
+      function renderSubjectRows(count) {
+      const n = Math.max(1, Math.min(8, Number(count) || 3));
+      subjContainer.innerHTML = "";
+      for (let i = 0; i < n; i++) {
+      const p = presets[i] || { name: "", credits: 3 };
+      subjContainer.innerHTML += `
+
+      Subject ${i + 1} & Credits
+      `;
+      }
+      }
+      renderSubjectRows(countInput.value);
+      countInput.addEventListener("input", () => renderSubjectRows(countInput.value));
+      runBtn.addEventListener("click", async () => {
+      const semNum = Number(semInput.value);
+      const sections = secInput.value.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+      const nameEls = [...document.querySelectorAll(".subj-name-input")];
+      const creditEls = [...document.querySelectorAll(".subj-credit-input")];
+      const subjects = nameEls.map((el, idx) => ({
+      subject_name: el.value.trim(),
+      credits: Number(creditEls[idx].value || 3)
+      })).filter(s => s.subject_name);
+      if (!semNum || sections.length === 0 || subjects.length === 0) {
+      statusEl.style.color = "#b91c1c";
+      statusEl.textContent = "Enter Semester, Sections, and at least one Subject with Credits.";
+      return;
+      }
+      runBtn.disabled = true;
+      runBtn.textContent = "Generating...";
+      statusEl.style.color = "#334155";
+      statusEl.textContent = Configuring Semester ${semNum} (${sections.join(", ")}) & solving schedule...;
+      try {
+      const semRes = await SmartClassAPI.createSemester(semNum, sections);
+      const semId = semRes.semester?.semester_id;
+      for (const item of subjects) {
+      await SmartClassAPI.createSubject({
+      subject_name: item.subject_name,
+      department: "CSE",
+      semester_id: semId,
+      periods_per_week: item.credits
+      });
+      }
+      await SmartClassAPI.generateTimetable(semId);
+      const [allSems, allSubjs] = await Promise.all([
+      SmartClassAPI.getSemesters(),
+      SmartClassAPI.getSubjects()
+      ]);
+      subjectMap = Object.fromEntries(allSubjs.map(s => [s.subject_id, s.subject_name]));
+      document.getElementById("statSemesters").textContent = allSems.length;
+      viewSemSelect.innerHTML = allSems
+      .map(s => <option value="${s.semester_id}">Semester ${s.semester_number}</option>)
+      .join("");
+      viewSemSelect.value = String(semId);
+      await loadTimetableForSemester(semId);
+      statusEl.style.color = "#15803d";
+      statusEl.textContent = ✓ Timetable generated for Semester ${semNum} (Sections ${sections.join(", ")})! View & approve below.;
+      } catch (err) {
+      statusEl.style.color = "#b91c1c";
+      statusEl.textContent = "Error: " + err.message;
+      } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "Generate Timetable";
+      }
+      });
+      // Card 2: Filter & Approve Existing Timetable
+      viewSemSelect.addEventListener("change", () => loadTimetableForSemester(viewSemSelect.value));
+      document.getElementById("sectionFilter").addEventListener("change", renderTimetableGrid);
+      document.getElementById("btnApproveAllVisible").addEventListener("click", async () => {
+      const drafts = currentSlots.filter(s => s.status !== "approved");
+      if (!drafts.length) {
+      showAlert("All visible slots are already approved.");
+      return;
+      }
+      try {
+      await Promise.all(drafts.map(d => SmartClassAPI.approveTimetableSlot(d.timetable_id)));
+      await loadTimetableForSemester(viewSemSelect.value);
+      showAlert(Approved ${drafts.length} draft timetable slots.);
+      } catch (err) {
+      showAlert(err.message, "danger");
+      }
+      });
+      // Card 3: RAG Policy Assistant Form
+      document.getElementById("policyAskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const qInput = document.getElementById("policyQuestionInput");
+      const btn = document.getElementById("btnAskPolicy");
+      const box = document.getElementById("policyAnswerBox");
+      const textEl = document.getElementById("policyAnswerText");
+      const metaEl = document.getElementById("policyCitationMeta");
+      btn.disabled = true;
+      btn.textContent = "Searching Policy...";
+      box.style.display = "block";
+      textEl.textContent = "Retrieving policy clauses...";
+      metaEl.textContent = "";
+      try {
+      const res = await SmartClassAPI.askPolicy(qInput.value.trim(), 3);
+      const formatted = formatPolicyAnswer(res.answer);
+      const citations = res.citations || res.sources || [];
+      const chunkCount = res.retrieved_chunks || citations.length || 1;
+      textEl.innerHTML = <div style="line-height: 1.6; color: #1e293b;">${formatted}</div>;
+      metaEl.innerHTML =  <div class="d-flex flex-wrap gap-2 mt-2 pt-2" style="border-top: 1px solid #e2e8f0;"> <span style="background:#dcfce7; color:#166534; padding:2px 10px; border-radius:999px; font-size:0.78rem; font-weight:600;"> ✓ Grounded in Policy (${chunkCount} chunks) </span> <span style="background:#e2e8f0; color:#334155; padding:2px 10px; border-radius:999px; font-size:0.78rem;"> 📄 Source: ${citations[0]?.document_name || "college_timetable_policy.pdf"} </span> </div>;
+      } catch (err) {
+      textEl.innerHTML = <span style="color:#b91c1c;">Error: ${err.message}</span>;
+      } finally {
+      btn.disabled = false;
+      btn.textContent = "Ask Policy AI";
+      }
+      });
+      // Card 4: Leave Status Filter
+      document.getElementById("leaveStatusFilter").addEventListener("change", loadLeaves);
+      });
+    </script>
+  </body>
+</html>

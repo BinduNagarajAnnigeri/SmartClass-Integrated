@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartClass — Teacher Dashboard</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-elegant mb-4">
+      <div class="container">
+        <a
+          class="navbar-brand fs-4 text-decoration-none"
+          href="teacher_dashboard.html"
+        >
+          SmartClass
+          <span class="fs-6 fw-normal text-muted">| Faculty Portal</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <a class="nav-link nav-pill" href="dashboard.html">Admin Dashboard</a>
+          <a class="nav-link nav-pill active" href="teacher_dashboard.html"
+            >Teacher View</a
+          >
+          <a class="nav-link nav-pill" href="absence.html">Mark Absence</a>
+          <a class="nav-link nav-pill" href="allocation_result.html"
+            >Allocations</a
+          >
+          <a class="nav-link nav-pill" href="login.html">Logout</a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container pb-5">
+      <div id="teacherAlert" class="alert d-none mb-4" role="alert"></div>
+
+      <!-- Faculty Profile Selector -->
+      <div class="card-clean mb-4">
+        <div class="row align-items-center g-3">
+          <div class="col-md-5">
+            <label class="form-label small text-muted mb-1"
+              >Select Faculty Member</label
+            >
+            <select id="teacherProfileSelect" class="form-select"></select>
+          </div>
+          <div class="col-md-7">
+            <div
+              class="d-flex flex-wrap gap-2 justify-content-md-end"
+              id="teacherProfileMeta"
+            >
+              <span class="badge-sage">Department: —</span>
+              <span class="badge-sand">Weekly Limit: —</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Way Substitution Alerts -->
+      <div
+        id="substitutionAlertsBox"
+        class="mb-4 d-flex flex-column gap-2"
+      ></div>
+
+      <!-- Live Faculty Workload & Substitution Capacity -->
+      <div
+        class="card-clean mb-4"
+        id="workloadSummaryCard"
+        style="display: none"
+      >
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-center mb-2"
+        >
+          <h6 class="fw-semibold mb-0">
+            Weekly Workload &amp; Substitution Utilization
+          </h6>
+          <span id="workloadStatusBadge" class="badge-sage">Balanced</span>
+        </div>
+        <div class="row g-3 mt-1">
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>Regular Teaching Periods</span>
+              <strong id="teachingLoadText">0 / 18</strong>
+            </div>
+            <div
+              class="progress"
+              style="height: 10px; border-radius: 6px; background: #e2e8f0"
+            >
+              <div
+                id="teachingLoadBar"
+                class="progress-bar"
+                role="progressbar"
+                style="width: 0%; background: #4f772d"
+              ></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>Substitution Periods Taken</span>
+              <strong id="subLoadText">0 / 6</strong>
+            </div>
+            <div
+              class="progress"
+              style="height: 10px; border-radius: 6px; background: #e2e8f0"
+            >
+              <div
+                id="subLoadBar"
+                class="progress-bar"
+                role="progressbar"
+                style="width: 0%; background: #2563eb"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Personal Weekly Schedule -->
+      <div class="card-clean mb-4">
+        <div
+          class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"
+        >
+          <div>
+            <h5 class="fw-semibold mb-1">My Weekly Teaching Schedule</h5>
+            <p class="text-muted small mb-0">
+              Assigned classes across Monday–Friday, Periods 1–6.
+            </p>
+          </div>
+          <button
+            class="btn btn-outline-elegant btn-sm"
+            id="btnRefreshTeacherSchedule"
+          >
+            Refresh Schedule
+          </button>
+        </div>
+
+        <div class="timetable-wrapper">
+          <table class="timetable-grid">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Period 1</th>
+                <th>Period 2</th>
+                <th>Period 3</th>
+                <th>Period 4</th>
+                <th>Period 5</th>
+                <th>Period 6</th>
+              </tr>
+            </thead>
+            <tbody id="teacherTimetableBody">
+              <tr>
+                <td colspan="7" class="text-center text-muted py-4">
+                  Loading faculty schedule...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Leave Submission & Leave Status -->
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="card-clean h-100">
+            <h5 class="fw-semibold mb-1">Request Leave</h5>
+            <p class="text-muted small mb-3">
+              Submit leave dates. Once approved by the admin, substitutes can be
+              assigned.
+            </p>
+
+            <form id="teacherLeaveForm">
+              <div class="mb-3">
+                <label class="form-label small text-muted">Start Date</label>
+                <input
+                  type="date"
+                  id="leaveStartDate"
+                  class="form-control"
+                  required
+                />
+              </div>
+              <div class="mb-3">
+                <label class="form-label small text-muted">End Date</label>
+                <input
+                  type="date"
+                  id="leaveEndDate"
+                  class="form-control"
+                  required
+                />
+              </div>
+              <div class="mb-3">
+                <label class="form-label small text-muted"
+                  >Reason (Letters only)</label
+                >
+                <textarea
+                  id="leaveReason"
+                  class="form-control"
+                  rows="3"
+                  placeholder="e.g., Medical leave or Academic seminar"
+                  oninput="
+                    this.value = this.value.replace(/[^A-Za-z\s.,'-]/g, '')
+                  "
+                  required
+                ></textarea>
+              </div>
+              <button type="submit" class="btn btn-sage w-100">
+                Submit Leave Request
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="card-clean h-100">
+            <h5 class="fw-semibold mb-1">My Leave Requests</h5>
+            <p class="text-muted small mb-3">
+              Current approval status for your submitted leave requests.
+            </p>
+
+            <div class="table-responsive">
+              <table class="table align-middle small mb-0">
+                <thead>
+                  <tr class="text-muted">
+                    <th>ID</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="myLeavesBody">
+                  <tr>
+                    <td colspan="5" class="text-center text-muted py-3">
+                      Loading leave history...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+      const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+      const PERIODS = [1, 2, 3, 4, 5, 6];
+      let allTeachers = [];
+      let allSemesters = [];
+
+      function showTeacherAlert(msg, type = "success") {
+        const box = document.getElementById("teacherAlert");
+        box.className = `alert alert-${type} mb-4`;
+        box.textContent = msg;
+        box.classList.remove("d-none");
+        setTimeout(() => box.classList.add("d-none"), 4500);
+      }
+
+      async function initTeacherPortal() {
+        try {
+          const [teachersRes, semestersRes] = await Promise.all([
+            SmartClassAPI.getTeachers("", "active"),
+            SmartClassAPI.getSemesters(),
+          ]);
+
+          allTeachers = Array.isArray(teachersRes)
+            ? teachersRes
+            : teachersRes.teachers || [];
+          allSemesters = Array.isArray(semestersRes)
+            ? semestersRes
+            : semestersRes.semesters || [];
+
+          const select = document.getElementById("teacherProfileSelect");
+          select.innerHTML = allTeachers
+            .map(
+              (t) =>
+                `<option value="${t.teacher_id || t.id}">${t.teacher_name || t.name} (ID: ${t.teacher_id || t.id})</option>`,
+            )
+            .join("");
+
+          if (allTeachers.length > 0) {
+            await loadSelectedTeacherView();
+          } else {
+            renderPersonalTimetable([]);
+            document.getElementById("myLeavesBody").innerHTML =
+              `<tr><td colspan="5" class="text-center text-muted py-3">No teachers returned by backend yet.</td></tr>`;
+          }
+        } catch (err) {
+          showTeacherAlert(
+            "Could not connect to backend: " + err.message,
+            "danger",
+          );
+          renderPersonalTimetable([]);
+          document.getElementById("myLeavesBody").innerHTML =
+            `<tr><td colspan="5" class="text-center text-muted py-3">Connect backend link in api.js to load leave requests.</td></tr>`;
+        }
+      }
+
+      async function loadSelectedTeacherView() {
+        const teacherId = Number(
+          document.getElementById("teacherProfileSelect").value,
+        );
+        const teacherObj = allTeachers.find(
+          (t) => Number(t.teacher_id || t.id) === teacherId,
+        );
+
+        if (teacherObj) {
+          document.getElementById("teacherProfileMeta").innerHTML = `
+          <span class="badge-sage">Department: ${teacherObj.department || "General"}</span>
+          <span class="badge-sand">Weekly Limit: ${teacherObj.weekly_teaching_capacity || 18} hrs</span>
+        `;
+        }
+
+        let personalSlots = [];
+        for (const sem of allSemesters) {
+          try {
+            const res = await SmartClassAPI.getTimetable(
+              sem.semester_id || sem.id,
+            );
+            const slots = Array.isArray(res)
+              ? res
+              : res.slots || res.timetable || [];
+            const mine = slots.filter(
+              (s) => Number(s.teacher_id) === teacherId,
+            );
+            personalSlots = personalSlots.concat(mine);
+          } catch (e) {
+            // Skip semesters without timetables yet
+          }
+        }
+
+        renderPersonalTimetable(personalSlots);
+        await loadTeacherLeaves(teacherId);
+      }
+
+      function renderPersonalTimetable(slots) {
+        const tbody = document.getElementById("teacherTimetableBody");
+        if (slots.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No timetable periods assigned to this teacher yet.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = DAYS.map((day) => {
+          const cells = PERIODS.map((period) => {
+            const match = slots.find(
+              (s) =>
+                s.day === day && Number(s.period_number || s.period) === period,
+            );
+            if (!match)
+              return `<td class="text-center text-muted small">Free</td>`;
+
+            const isApproved =
+              (match.status || "").toLowerCase() === "approved";
+            return `
+            <td>
+              <div class="slot-box ${isApproved ? "approved" : "draft"} mb-0">
+                <div class="fw-semibold">${match.subject_name || match.subject || `Subject #${match.subject_id}`}</div>
+                <div class="text-muted" style="font-size:0.78rem;">Section ${match.section_label || match.section_id}</div>
+              </div>
+            </td>
+          `;
+          }).join("");
+          return `<tr><td class="day-col">${day}</td>${cells}</tr>`;
+        }).join("");
+      }
+
+      async function loadTeacherLeaves(teacherId) {
+        const tbody = document.getElementById("myLeavesBody");
+        try {
+          const res = await SmartClassAPI.getLeaves();
+          const leaves = (Array.isArray(res) ? res : res.leaves || []).filter(
+            (l) => Number(l.teacher_id) === teacherId,
+          );
+
+          if (leaves.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">No leave requests submitted yet.</td></tr>`;
+            return;
+          }
+
+          tbody.innerHTML = leaves
+            .map((l) => {
+              const st = (l.status || "pending").toLowerCase();
+              const badge =
+                st === "approved"
+                  ? "badge-sage"
+                  : st === "rejected"
+                    ? "badge-rose"
+                    : "badge-sand";
+              return `
+            <tr>
+              <td>#${l.leave_id || l.id}</td>
+              <td>${l.start_date}</td>
+              <td>${l.end_date}</td>
+              <td class="text-muted">${l.reason || "—"}</td>
+              <td><span class="${badge}">${st}</span></td>
+            </tr>
+          `;
+            })
+            .join("");
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${err.message}</td></tr>`;
+        }
+      }
+
+      document
+        .getElementById("teacherLeaveForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const teacherId = Number(
+            document.getElementById("teacherProfileSelect").value,
+          );
+          const startDate = document.getElementById("leaveStartDate").value;
+          const endDate = document.getElementById("leaveEndDate").value;
+          const reason = document.getElementById("leaveReason").value.trim();
+
+          if (endDate < startDate) {
+            showTeacherAlert(
+              "End date cannot be earlier than start date.",
+              "danger",
+            );
+            return;
+          }
+
+          try {
+            await SmartClassAPI.submitLeave({
+              teacher_id: teacherId,
+              start_date: startDate,
+              end_date: endDate,
+              reason,
+            });
+            showTeacherAlert(
+              "Leave request submitted for administrator approval.",
+            );
+            document.getElementById("teacherLeaveForm").reset();
+            await loadTeacherLeaves(teacherId);
+          } catch (err) {
+            showTeacherAlert(err.message, "danger");
+          }
+        });
+
+      document
+        .getElementById("teacherProfileSelect")
+        .addEventListener("change", loadSelectedTeacherView);
+      document
+        .getElementById("btnRefreshTeacherSchedule")
+        .addEventListener("click", loadSelectedTeacherView);
+
+      initTeacherPortal();
+    </script>
+
+    <script>
+      async function loadTeacherSubstitutionAlerts(selectedTeacherId) {
+        const box = document.getElementById("substitutionAlertsBox");
+        if (!box || !selectedTeacherId) return;
+        box.innerHTML = "";
+        const tid = Number(selectedTeacherId);
+
+        try {
+          const subs = await SmartClassAPI.getSubstitutions();
+
+          // 1. Alert for the SUBSTITUTE teacher ("You have a substitute class")
+          subs
+            .filter((s) => Number(s.substitute_teacher_id) === tid)
+            .forEach((s) => {
+              box.innerHTML += `
+        <div class="card-clean" style="border-left: 5px solid #2563eb; background: #eff6ff; color: #1e3a8a;">
+          <strong>📢 Substitute Class Assigned:</strong> You have a substitute class for <strong>${s.subject_name}</strong> (Section <strong>${s.section_name}</strong>, Period <strong>${s.period_number}</strong> on <strong>${s.date}</strong>) covering for <strong>${s.absent_teacher_name}</strong>.
+        </div>`;
+            });
+
+          // 2. Alert for the TEACHER ON LEAVE ("There is a substitute teacher for my leave")
+          subs
+            .filter((s) => Number(s.absent_teacher_id) === tid)
+            .forEach((s) => {
+              box.innerHTML += `
+        <div class="card-clean" style="border-left: 5px solid #16a34a; background: #f0fdf4; color: #14532d;">
+          <strong>✅ Leave Covered:</strong> Substitute teacher <strong>${s.substitute_teacher_name}</strong> has been assigned to cover your <strong>${s.subject_name}</strong> class (Section <strong>${s.section_name}</strong>, Period <strong>${s.period_number}</strong> on <strong>${s.date}</strong>).
+        </div>`;
+            });
+        } catch (err) {
+          console.error("Failed to load substitution notifications:", err);
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const sel = document.getElementById("teacherProfileSelect");
+        if (sel) {
+          sel.addEventListener("change", () =>
+            loadTeacherSubstitutionAlerts(sel.value),
+          );
+          setTimeout(() => {
+            if (sel.value) loadTeacherSubstitutionAlerts(sel.value);
+          }, 600);
+        }
+      });
+    </script>
+    <script>
+      async function updateFacultyWorkloadBars(selectedTeacherId) {
+        const card = document.getElementById("workloadSummaryCard");
+        if (!card || !selectedTeacherId) return;
+        const tid = Number(selectedTeacherId);
+
+        try {
+          const [teacher, semesters, subs] = await Promise.all([
+            SmartClassAPI.getTeacherById(tid),
+            SmartClassAPI.getSemesters(),
+            SmartClassAPI.getSubstitutions(),
+          ]);
+
+          // Count assigned regular teaching slots across configured semesters
+          let teachingCount = 0;
+          for (const sem of semesters) {
+            try {
+              const slots = await SmartClassAPI.getTimetable(sem.semester_id);
+              if (Array.isArray(slots)) {
+                teachingCount += slots.filter(
+                  (slot) => Number(slot.teacher_id) === tid,
+                ).length;
+              }
+            } catch (_) {}
+          }
+
+          // Count approved substitutions assigned to this teacher
+          const subCount = Array.isArray(subs)
+            ? subs.filter((s) => Number(s.substitute_teacher_id) === tid).length
+            : 0;
+
+          const maxTeach = Number(teacher.weekly_teaching_capacity || 18);
+          const maxSub = Number(teacher.weekly_substitution_capacity || 6);
+          const teachPct = Math.min(
+            100,
+            Math.round((teachingCount / maxTeach) * 100),
+          );
+          const subPct = Math.min(100, Math.round((subCount / maxSub) * 100));
+
+          card.style.display = "block";
+          document.getElementById("teachingLoadText").textContent =
+            `${teachingCount} / ${maxTeach} periods`;
+          document.getElementById("teachingLoadBar").style.width =
+            `${teachPct}%`;
+          document.getElementById("teachingLoadBar").style.background =
+            teachPct >= 90 ? "#dc2626" : "#4f772d";
+
+          document.getElementById("subLoadText").textContent =
+            `${subCount} / ${maxSub} periods`;
+          document.getElementById("subLoadBar").style.width = `${subPct}%`;
+          document.getElementById("subLoadBar").style.background =
+            subPct >= 85 ? "#d97706" : "#2563eb";
+
+          const badge = document.getElementById("workloadStatusBadge");
+          if (teachPct >= 95 || subPct >= 95) {
+            badge.textContent = "Near Capacity Limit";
+            badge.style.background = "#fee2e2";
+            badge.style.color = "#991b1b";
+          } else {
+            badge.textContent = "Within Policy Limits";
+            badge.style.background = "#dcfce7";
+            badge.style.color = "#166534";
+          }
+        } catch (err) {
+          console.error("Workload summary error:", err);
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const sel = document.getElementById("teacherProfileSelect");
+        if (sel) {
+          sel.addEventListener("change", () =>
+            updateFacultyWorkloadBars(sel.value),
+          );
+          setTimeout(() => {
+            if (sel.value) updateFacultyWorkloadBars(sel.value);
+          }, 700);
+        }
+      });
+    </script>
+  </body>
+</html>
